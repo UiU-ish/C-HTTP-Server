@@ -13,39 +13,51 @@
 #include <arpa/inet.h>
 /* inet_pton() */
 
+#include <unistd.h>
+/* close() */
+
 #include "types.h"
 /* Integer typdef uint32.. to u32..=i8 */
 
+#define PORT 8080
+
 int main(void){
+    struct sockaddr_in addr;
+    i32 server_fd, new_socket, bind_res;
+    socklen_t addr_len = sizeof(addr);
+    u8 buff[1024] = {0}; /* buffer for client msg*/
+
     // Crate socket
-    i32 server = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    if (server == -1){
-        err(EXIT_FAILURE, "socket");
-    }
+    if ((server_fd = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)) == -1){
+        perror("[Log] - Server socket failed");
+    };
 
-    // Define ipv4 addr and port
-    struct sockaddr_in addr = {0};
-
-    // Clean and populate struct
-    memset(&addr, 0, sizeof(addr));
+    // Cleaning and populating struct
+    memset(&addr, 0, addr_len);
     addr.sin_family = AF_INET;
     if (inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr) <= 0) {
         perror("Error in inet_pton");
     }
-    addr.sin_port = htons(8080);
+    addr.sin_port = htons(PORT);
 
     // binding socket
-    i32 bfd = bind(server, (struct sockaddr *) &addr, sizeof(addr));
-    if (bfd == -1){
+    if (( bind_res = bind(server_fd, (struct sockaddr *) &addr, addr_len)) == -1){
         err(EXIT_FAILURE, "bind");
     }
 
-    listen(server, 1);
+    // listening for current connections
+    listen(server_fd, 1);
     printf("[Log] - Server opened at localhost:8080\n");
-    printf("Server waiting...\n");
+    printf("[Log] - Server waiting...\n");
 
-    accept(server, NULL, NULL);
-    printf("Client connected!\n");
+    if ((new_socket = accept(server_fd, (struct sockaddr*) &addr, &addr_len)) == -1){
+        perror("A client connection failed");
+    }
+    printf("[Log] - Client connected\n");
+
+    // Close server socket and client(s) socket(s)
+    close(server_fd);
+    close(new_socket);
 
     return EXIT_SUCCESS;
 }
